@@ -319,7 +319,12 @@ class YClientsAPI:
 
         return records_list
 
-    async def get_record(self, record_id: int) -> Dict[str, Any]:
+    async def get_record(
+        self,
+        record_id: int,
+        include_consumables: int = 1,
+        include_finance_transactions: int = 1
+    ) -> Dict[str, Any]:
         """
         Получить запись по ID.
 
@@ -330,11 +335,44 @@ class YClientsAPI:
             Dict с данными записи
         """
         url = f"{self.base_api_url}/record/{self.company_id}/{record_id}"
+        params = {
+            "include_consumables": include_consumables,
+            "include_finance_transactions": include_finance_transactions,
+        }
         async with aiohttp.ClientSession() as session:
-            async with session.get(url, headers=self.headers) as response:
+            async with session.get(url, headers=self.headers, params=params) as response:
                 return await response.json()
 
     # ==================== ФИНАНСОВЫЕ ТРАНЗАКЦИИ ====================
+
+    async def update_visit(
+        self,
+        visit_id: int,
+        record_id: int,
+        visit_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """
+        Изменить визит.
+
+        Args:
+            visit_id: ID визита
+            record_id: ID записи
+            visit_data: Данные для изменения визита
+
+        Returns:
+            Dict с результатом запроса. Если API вернул пустое тело,
+            возвращается служебная информация о статусе.
+        """
+        url = f"{self.base_api_url}/visits/{visit_id}/{record_id}"
+        async with aiohttp.ClientSession() as session:
+            async with session.put(url, headers=self.headers, json=visit_data) as response:
+                if response.content_type == "application/json":
+                    return await response.json()
+                return {
+                    "success": response.status < 400,
+                    "status": response.status,
+                    "data": None,
+                }
 
     async def _get_finance_transactions(self, filter_object: Dict[str, Any]) -> Dict[str, Any]:
         """Внутренний метод для получения одной страницы транзакций"""
@@ -385,6 +423,27 @@ class YClientsAPI:
                 return await response.json()
 
     # ==================== УСЛУГИ ====================
+
+    async def delete_finance_transaction(self, transaction_id: int) -> Dict[str, Any]:
+        """
+        Delete finance transaction by ID.
+
+        Args:
+            transaction_id: transaction ID
+
+        Returns:
+            Response payload or synthetic status info when API returns empty body.
+        """
+        url = f"{self.base_api_url}/finance_transactions/{self.company_id}/{transaction_id}"
+        async with aiohttp.ClientSession() as session:
+            async with session.delete(url, headers=self.headers) as response:
+                if response.content_type == "application/json":
+                    return await response.json()
+                return {
+                    "success": response.status < 400,
+                    "status": response.status,
+                    "data": None,
+                }
 
     async def get_service_categories(self) -> Dict[str, Any]:
         """
